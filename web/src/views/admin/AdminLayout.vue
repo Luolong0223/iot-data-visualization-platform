@@ -46,7 +46,10 @@
             <Fold v-if="!isCollapse" />
             <Expand v-else />
           </el-icon>
-          <breadcrumb />
+          <el-breadcrumb separator="/">
+            <el-breadcrumb-item :to="{ path: '/admin/dashboard' }">首页</el-breadcrumb-item>
+            <el-breadcrumb-item v-if="$route.name !== 'AdminDashboard'">{{ $route.meta.title || $route.name }}</el-breadcrumb-item>
+          </el-breadcrumb>
         </div>
         <div class="header-right">
           <el-dropdown @command="handleCommand">

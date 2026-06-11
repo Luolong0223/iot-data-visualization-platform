@@ -4,6 +4,8 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { createServer } = require('http');
 const { Server } = require('socket.io');
+const fs = require('fs');
+const path = require('path');
 require('dotenv').config();
 
 const { sequelize } = require('./models');
@@ -18,19 +20,33 @@ const app = express();
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CORS_ORIGIN || '*',
+    origin: corsOptions.origin,
     methods: ['GET', 'POST']
   }
 });
 
 const PORT = process.env.PORT || 3000;
 
+// 确保上传目录存在
+const uploadDir = process.env.UPLOAD_DIR || './uploads';
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// 确保日志目录存在
+const logsDir = path.join(__dirname, 'logs');
+if (!fs.existsSync(logsDir)) {
+  fs.mkdirSync(logsDir, { recursive: true });
+}
+
 // 安全中间件
 app.use(helmet());
-app.use(cors({
-  origin: process.env.CORS_ORIGIN || '*',
+const corsOrigin = process.env.CORS_ORIGIN || '*';
+const corsOptions = {
+  origin: corsOrigin === '*' ? '*' : (corsOrigin.includes(',') ? corsOrigin.split(',').map(s => s.trim()) : corsOrigin),
   credentials: true
-}));
+};
+app.use(cors(corsOptions));
 
 // 限流
 const limiter = rateLimit({

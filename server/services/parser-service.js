@@ -168,7 +168,7 @@ class ParserService {
       collectorId = existing.id;
       await sequelize.query(
         `UPDATE collectors 
-         SET voltage_mv = ?, last_online = ?, status = 'online', updated_at = ? 
+         SET voltage_mv = ?, last_online = ?, status = 1, updated_at = ? 
          WHERE id = ?`,
         { replacements: [device.voltage_mv || null, now, now, collectorId] }
       );
@@ -176,7 +176,7 @@ class ParserService {
       const [result] = await sequelize.query(
         `INSERT INTO collectors 
          (user_id, name, location_name, latitude, longitude, voltage_mv, last_online, status, created_at, updated_at) 
-         VALUES (?, ?, NULL, NULL, NULL, ?, ?, 'online', ?, ?)`,
+         VALUES (?, ?, NULL, NULL, NULL, ?, ?, 1, ?, ?)`,
         { replacements: [userId, device.name, device.voltage_mv || null, now, now, now] }
       );
       collectorId = result && result.insertId ? result.insertId : null;
@@ -190,7 +190,7 @@ class ParserService {
         id: collectorId,
         name: device.name,
         voltage_mv: device.voltage_mv,
-        status: 'online',
+        status: 1,
         last_online: now
       }
     });
@@ -290,8 +290,7 @@ class ParserService {
           raw_json: rawJson,
           record_time: now,
           source: `tcp:${port}`,
-          created_at: now,
-          updated_at: now
+          created_at: now
         });
 
         this.scheduleFlush();
@@ -374,7 +373,7 @@ class ParserService {
     }
 
     try {
-      const placeholders = batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+      const placeholders = batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
       const values = batch.flatMap((r) => [
         r.user_id,
         r.collector_id,
@@ -384,13 +383,12 @@ class ParserService {
         r.raw_json,
         r.record_time,
         r.source,
-        r.created_at,
-        r.updated_at
+        r.created_at
       ]);
 
       await sequelize.query(
         `INSERT INTO data_records 
-         (user_id, collector_id, slave_id, data_point_id, value, raw_json, record_time, source, created_at, updated_at) 
+         (user_id, collector_id, slave_id, data_point_id, value, raw_json, record_time, source, created_at) 
          VALUES ${placeholders}`,
         { replacements: values }
       );

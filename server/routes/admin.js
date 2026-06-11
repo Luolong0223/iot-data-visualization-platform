@@ -3,6 +3,8 @@ const router = express.Router();
 const { authenticate, requireRole } = require('../middleware/auth');
 const { validate } = require('../middleware/validator');
 const adminController = require('../controllers/adminController');
+const { SystemConfig } = require('../models');
+const { success } = require('../utils/response');
 
 // 所有路由需要admin角色
 router.use(authenticate, requireRole('admin'));
@@ -35,5 +37,36 @@ router.put('/users/:id/status', validate({
 
 // 获取可用端口
 router.get('/ports/available', adminController.getAvailablePorts);
+
+// 系统设置 - 获取
+router.get('/settings', async (req, res, next) => {
+  try {
+    const configs = await SystemConfig.findAll({ raw: true });
+    const settings = {};
+    configs.forEach(c => {
+      settings[c.config_key] = c.config_value;
+    });
+    res.json(success(settings));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 系统设置 - 更新
+router.put('/settings', async (req, res, next) => {
+  try {
+    const updates = req.body;
+    for (const [key, value] of Object.entries(updates)) {
+      await SystemConfig.upsert({
+        config_key: key,
+        config_value: String(value),
+        description: `系统配置: ${key}`
+      });
+    }
+    res.json(success(null, '设置保存成功'));
+  } catch (err) {
+    next(err);
+  }
+});
 
 module.exports = router;

@@ -143,23 +143,24 @@ const getUserById = async (req, res, next) => {
 const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { email, phone, role, storeEnabled } = req.body;
+    const { email, phone, role, storeEnabled, status } = req.body;
 
     const user = await User.findByPk(id);
     if (!user) {
       return res.status(404).json(error(404, '用户不存在'));
     }
 
-    // 不允许修改admin用户的基本信息（除了自己）
-    if (user.role === 'admin' && user.id !== req.user.id && req.user.role !== 'admin') {
+    // 不允许通过此接口修改admin角色
+    if (user.role === 'admin' && user.id !== req.user.id) {
       return res.status(403).json(error(403, '无法修改管理员信息'));
     }
 
     const updates = {};
     if (email !== undefined) updates.email = email;
     if (phone !== undefined) updates.phone = phone;
-    if (role !== undefined && req.user.role === 'admin') updates.role = role;
+    if (role !== undefined) updates.role = role;
     if (storeEnabled !== undefined) updates.storeEnabled = storeEnabled;
+    if (status !== undefined) updates.status = !!status;
 
     await user.update(updates);
 

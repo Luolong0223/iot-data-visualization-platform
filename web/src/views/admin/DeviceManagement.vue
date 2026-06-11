@@ -10,13 +10,13 @@
         <el-table-column prop="username" label="所属用户" />
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'online' ? 'success' : row.status === 'warning' ? 'warning' : 'danger'">
-              {{ row.status === 'online' ? '在线' : row.status === 'warning' ? '警告' : '离线' }}
+            <el-tag :type="row.status === 'online' ? 'success' : 'danger'">
+              {{ row.status === 'online' ? '在线' : '离线' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="lat" label="纬度" />
-        <el-table-column prop="lng" label="经度" />
+        <el-table-column prop="latitude" label="纬度" />
+        <el-table-column prop="longitude" label="经度" />
         <el-table-column label="操作" width="180">
           <template #default="{ row }">
             <el-button size="small" @click="openEdit(row)">编辑位置</el-button>
@@ -28,10 +28,10 @@
     <el-dialog v-model="dialogVisible" title="编辑设备位置" width="400px">
       <el-form :model="form" label-width="80px">
         <el-form-item label="纬度">
-          <el-input-number v-model="form.lat" :precision="6" style="width:100%;" />
+          <el-input-number v-model="form.latitude" :precision="6" style="width:100%;" />
         </el-form-item>
         <el-form-item label="经度">
-          <el-input-number v-model="form.lng" :precision="6" style="width:100%;" />
+          <el-input-number v-model="form.longitude" :precision="6" style="width:100%;" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -51,20 +51,24 @@ const devices = ref([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const currentId = ref(null)
-const form = ref({ lat: 0, lng: 0 })
+const form = ref({ latitude: 0, longitude: 0 })
 
 const loadDevices = async () => {
   loading.value = true
   try {
     const res = await getCollectors()
-    devices.value = res.list || []
+    devices.value = (res.list || []).map(d => ({
+      ...d,
+      status: d.status ? 'online' : 'offline',
+      username: d.User?.username
+    }))
   } catch (e) {}
   loading.value = false
 }
 
 const openEdit = (row) => {
   currentId.value = row.id
-  form.value = { lat: row.lat || 0, lng: row.lng || 0 }
+  form.value = { latitude: row.latitude || 0, longitude: row.longitude || 0 }
   dialogVisible.value = true
 }
 

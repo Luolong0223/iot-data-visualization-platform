@@ -16,4 +16,13 @@ router.post('/logout', authenticate, authController.logout);
 // 获取个人信息
 router.get('/profile', authenticate, authController.getProfile);
 
+// 更新个人信息
+router.put('/profile', authenticate, authController.updateProfile);
+
+// 修改密码
+router.put('/password', authenticate, validate({
+  oldPassword: [{ required: true }],
+  newPassword: [{ required: true, minLength: 6, maxLength: 100 }]
+}), authController.changePassword);
+
 module.exports = router;

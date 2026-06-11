@@ -21,7 +21,7 @@
           <el-switch v-model="settings.enableRealtime" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="save">保存设置</el-button>
+          <el-button type="primary" :loading="saving" @click="save">保存设置</el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -29,21 +29,43 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import request from '@/api/request'
 
+const saving = ref(false)
 const settings = ref({
   systemName: 'IoT数据可视化平台',
-  portRange: '10000-20000',
-  dataRetentionDays: 30,
+  portRange: '9001-9999',
+  dataRetentionDays: 365,
   allowRegister: false,
   enableRealtime: true
 })
 
-const save = () => {
-  // 实际应调用API保存
-  ElMessage.success('设置已保存')
+const loadSettings = async () => {
+  try {
+    const res = await request.get('/admin/settings')
+    if (res) {
+      settings.value = { ...settings.value, ...res }
+    }
+  } catch (e) {
+    // 使用默认值
+  }
 }
+
+const save = async () => {
+  saving.value = true
+  try {
+    await request.put('/admin/settings', settings.value)
+    ElMessage.success('设置已保存')
+  } catch (e) {
+    ElMessage.error('保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(loadSettings)
 </script>
 
 <style scoped>
