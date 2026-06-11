@@ -44,18 +44,18 @@
           </div>
           <div class="stat-info">
             <div class="stat-title">采集器数</div>
-            <div class="stat-value">{{ stats.collectors }}</div>
+            <div class="stat-value">{{ stats.collectorCount }}</div>
           </div>
         </el-card>
       </el-col>
       <el-col :xs="24" :sm="12" :lg="6">
         <el-card class="stat-card">
           <div class="stat-icon" style="background:#f6ffed;color:#52c41a;">
-            <el-icon><Connection /></el-icon>
+            <el-icon><CircleCheck /></el-icon>
           </div>
           <div class="stat-info">
-            <div class="stat-title">通道数</div>
-            <div class="stat-value">{{ stats.channels }}</div>
+            <div class="stat-title">在线设备</div>
+            <div class="stat-value">{{ stats.onlineCollectors }}</div>
           </div>
         </el-card>
       </el-col>
@@ -66,7 +66,7 @@
           </div>
           <div class="stat-info">
             <div class="stat-title">数据点数量</div>
-            <div class="stat-value">{{ stats.dataPoints }}</div>
+            <div class="stat-value">{{ stats.dataPointCount }}</div>
           </div>
         </el-card>
       </el-col>
@@ -77,7 +77,7 @@
           </div>
           <div class="stat-info">
             <div class="stat-title">今日数据量</div>
-            <div class="stat-value">{{ stats.todayData }}</div>
+            <div class="stat-value">{{ stats.todayRecords }}</div>
           </div>
         </el-card>
       </el-col>
@@ -89,21 +89,30 @@
           <template #header>
             <span>最新数据</span>
           </template>
-          <el-table :data="latestData" stripe size="small">
-            <el-table-column prop="deviceName" label="设备" />
-            <el-table-column prop="channel" label="通道" />
-            <el-table-column prop="dataPoint" label="数据点" />
+          <el-table :data="latestRecords" stripe size="small" empty-text="暂无数据">
+            <el-table-column prop="Collector.name" label="采集器" />
+            <el-table-column prop="Slave.name" label="从机" />
+            <el-table-column prop="DataPoint.point_name" label="数据点" />
             <el-table-column prop="value" label="数值" />
-            <el-table-column prop="timestamp" label="时间" />
+            <el-table-column prop="record_time" label="时间" />
           </el-table>
         </el-card>
       </el-col>
       <el-col :xs="24" :lg="8">
         <el-card>
           <template #header>
-            <span>在线状态</span>
+            <span>数据统计</span>
           </template>
-          <v-chart class="chart" :option="statusOption" autoresize />
+          <div class="summary-list">
+            <div class="summary-item">
+              <span class="label">从机总数</span>
+              <span class="value">{{ stats.slaveCount }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="label">历史记录总数</span>
+              <span class="value">{{ stats.recordCount }}</span>
+            </div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -112,17 +121,10 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { PieChart } from 'echarts/charts'
-import { TooltipComponent, LegendComponent } from 'echarts/components'
-import VChart from 'vue-echarts'
 import { useUserStore } from '@/store/user'
 import { useSocket } from '@/utils/socket'
 import { getDashboard } from '@/api/data'
 import { ElMessage } from 'element-plus'
-
-use([CanvasRenderer, PieChart, TooltipComponent, LegendComponent])
 
 const userStore = useUserStore()
 const { connect, disconnect, realtimeData } = useSocket()
@@ -133,25 +135,15 @@ const access = ref({
   example: `nc ${window.location.hostname} ${userStore.userInfo?.tcpPort || 'PORT'}\n# 或 Python:\nimport socket\nsock = socket.create_connection(('${window.location.hostname}', ${userStore.userInfo?.tcpPort || 'PORT'}))`
 })
 
-const stats = ref({ collectors: 0, channels: 0, dataPoints: 0, todayData: 0 })
-const latestData = ref([])
-
-const statusOption = ref({
-  tooltip: { trigger: 'item' },
-  legend: { bottom: '0%' },
-  series: [{
-    type: 'pie',
-    radius: ['40%', '70%'],
-    avoidLabelOverlap: false,
-    itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
-    label: { show: false },
-    data: [
-      { value: 0, name: '在线', itemStyle: { color: '#52c41a' } },
-      { value: 0, name: '离线', itemStyle: { color: '#f5222d' } },
-      { value: 0, name: '警告', itemStyle: { color: '#faad14' } }
-    ]
-  }]
+const stats = ref({
+  collectorCount: 0,
+  onlineCollectors: 0,
+  slaveCount: 0,
+  dataPointCount: 0,
+  recordCount: 0,
+  todayRecords: 0
 })
+const latestRecords = ref([])
 
 const copy = (text) => {
   navigator.clipboard.writeText(text).then(() => ElMessage.success('已复制'))
@@ -160,21 +152,20 @@ const copy = (text) => {
 const loadData = async () => {
   try {
     const res = await getDashboard()
-    stats.value = res.stats || stats.value
-    latestData.value = res.latestData || []
-    if (res.status) {
-      statusOption.value.series[0].data = [
-        { value: res.status.online || 0, name: '在线', itemStyle: { color: '#52c41a' } },
-        { value: res.status.offline || 0, name: '离线', itemStyle: { color: '#f5222d' } },
-        { value: res.status.warning || 0, name: '警告', itemStyle: { color: '#faad14' } }
-      ]
+    if (res.overview) {
+      stats.value = res.overview
     }
-  } catch (e) {}
+    latestRecords.value = res.latestRecords || []
+  } catch (e) {
+    // 静默失败
+  }
 }
 
 watch(realtimeData, (val) => {
   if (val.length > 0) {
-    latestData.value = val.slice(0, 10)
+    // 实时数据更新最新记录列表
+    latestRecords.value.unshift(val[0])
+    if (latestRecords.value.length > 10) latestRecords.value.pop()
   }
 }, { deep: true })
 
@@ -232,7 +223,26 @@ onUnmounted(() => {
   font-size: 24px;
   font-weight: bold;
 }
-.chart {
-  height: 260px;
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  background: #f5f5f5;
+  border-radius: 4px;
+}
+.summary-item .label {
+  color: #666;
+  font-size: 14px;
+}
+.summary-item .value {
+  color: #333;
+  font-size: 20px;
+  font-weight: bold;
 }
 </style>

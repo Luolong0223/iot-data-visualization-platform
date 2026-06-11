@@ -67,7 +67,7 @@ const loadData = async (pageInfo = { page: 1, pageSize: 20 }) => {
     }
     const res = await getRecords(params)
     records.value = res.list || []
-    total.value = res.total || 0
+    total.value = res.pagination?.total || 0
   } catch (e) {}
   loading.value = false
 }

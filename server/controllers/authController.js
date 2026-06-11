@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
-const { comparePassword } = require('../utils/password');
+const { comparePassword, hashPassword } = require('../utils/password');
 const { success, error } = require('../utils/response');
 const { getRedisClient } = require('../config/redis');
 const { JWT_SECRET } = require('../middleware/auth');
@@ -33,9 +33,14 @@ const login = async (req, res, next) => {
       { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
     );
 
-    // 可选：将token存入redis用于登出黑名单
-    const redis = await getRedisClient();
-    await redis.setEx(`token:${user.id}:${token}`, 86400, 'valid');
+    // 将token存入redis用于登出黑名单
+    try {
+      const redis = await getRedisClient();
+      await redis.setEx(`token:${user.id}:${token}`, 86400, 'valid');
+    } catch (redisErr) {
+      // Redis不可用时不影响登录
+      console.error('Redis not available:', redisErr.message);
+    }
 
     res.json(success({
       token,
@@ -58,9 +63,12 @@ const logout = async (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.substring(7);
-      const redis = await getRedisClient();
-      // 将token标记为失效
-      await redis.setEx(`blacklist:${token}`, 86400, 'revoked');
+      try {
+        const redis = await getRedisClient();
+        await redis.setEx(`blacklist:${token}`, 86400, 'revoked');
+      } catch (redisErr) {
+        console.error('Redis not available:', redisErr.message);
+      }
     }
     res.json(success(null, '登出成功'));
   } catch (err) {
@@ -88,8 +96,66 @@ const getProfile = async (req, res, next) => {
   }
 };
 
+// 更新个人信息
+const updateProfile = async (req, res, next) => {
+  try {
+    const { storeEnabled, email, phone } = req.body;
+    const user = req.user;
+
+    const updates = {};
+    if (storeEnabled !== undefined) updates.storeEnabled = storeEnabled;
+    if (email !== undefined) updates.email = email;
+    if (phone !== undefined) updates.phone = phone;
+
+    await user.update(updates);
+
+    res.json(success({
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      tcpPort: user.tcpPort,
+      storeEnabled: user.storeEnabled,
+      email: user.email,
+      phone: user.phone,
+      status: user.status
+    }, '更新成功'));
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 修改密码
+const changePassword = async (req, res, next) => {
+  try {
+    const { oldPassword, newPassword } = req.body;
+
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json(error(400, '原密码和新密码不能为空'));
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json(error(400, '新密码至少6位'));
+    }
+
+    const user = await User.findByPk(req.user.id);
+    const isValid = await comparePassword(oldPassword, user.password);
+    if (!isValid) {
+      return res.status(400).json(error(400, '原密码错误'));
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    await user.update({ password: hashedPassword });
+
+    res.json(success(null, '密码修改成功'));
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   login,
   logout,
-  getProfile
+  getProfile,
+  updateProfile,
+  changePassword
 };

@@ -30,11 +30,11 @@ const loadDevices = async () => {
     devices.value = (res.list || []).map(d => ({
       id: d.id,
       name: d.name,
-      lat: d.lat,
-      lng: d.lng,
-      status: d.status || 'offline',
-      username: d.username,
-      lastData: d.lastData
+      lat: d.latitude,
+      lng: d.longitude,
+      status: d.status ? 'online' : 'offline',
+      username: d.User?.username,
+      lastData: d.lastOnline
     }))
   } catch (e) {}
 }

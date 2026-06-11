@@ -1,12 +1,15 @@
-import { ref, computed, watch } from 'vue'
+import { ref } from 'vue'
+
+// 模块级单例状态
+const socket = ref(null)
+const isConnected = ref(false)
+const realtimeData = ref([])
+const deviceStatus = ref({})
+let refCount = 0
 
 export function useSocket() {
-  const socket = ref(null)
-  const isConnected = ref(false)
-  const realtimeData = ref([])
-  const deviceStatus = ref({})
-
   const connect = () => {
+    refCount++
     if (socket.value) return
 
     const token = localStorage.getItem('token')
@@ -36,16 +39,27 @@ export function useSocket() {
       })
 
       socket.value.on('device:status', (data) => {
-        deviceStatus.value[data.deviceId] = data.status
+        // 支持 userId 和 deviceId 两种格式
+        const key = data.userId || data.deviceId
+        if (key) {
+          deviceStatus.value[key] = data.status || data.online
+        }
+      })
+
+      socket.value.on('collector:update', (data) => {
+        // 采集器更新事件
+        console.log('Collector updated:', data)
       })
     })
   }
 
   const disconnect = () => {
-    if (socket.value) {
+    refCount--
+    if (refCount <= 0 && socket.value) {
       socket.value.disconnect()
       socket.value = null
       isConnected.value = false
+      refCount = 0
     }
   }
 

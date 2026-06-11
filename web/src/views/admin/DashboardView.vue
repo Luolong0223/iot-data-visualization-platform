@@ -4,22 +4,22 @@
       <el-col :xs="24" :sm="12" :lg="6">
         <el-card class="stat-card">
           <div class="stat-icon" style="background:#e6f7ff;color:#1890ff;">
-            <el-icon><UserFilled /></el-icon>
+            <el-icon><Cpu /></el-icon>
           </div>
           <div class="stat-info">
-            <div class="stat-title">总用户数</div>
-            <div class="stat-value">{{ stats.totalUsers }}</div>
+            <div class="stat-title">采集器总数</div>
+            <div class="stat-value">{{ stats.collectorCount }}</div>
           </div>
         </el-card>
       </el-col>
       <el-col :xs="24" :sm="12" :lg="6">
         <el-card class="stat-card">
           <div class="stat-icon" style="background:#f6ffed;color:#52c41a;">
-            <el-icon><Cpu /></el-icon>
+            <el-icon><CircleCheck /></el-icon>
           </div>
           <div class="stat-info">
             <div class="stat-title">在线设备数</div>
-            <div class="stat-value">{{ stats.onlineDevices }}</div>
+            <div class="stat-value">{{ stats.onlineCollectors }}</div>
           </div>
         </el-card>
       </el-col>
@@ -30,18 +30,18 @@
           </div>
           <div class="stat-info">
             <div class="stat-title">今日数据量</div>
-            <div class="stat-value">{{ stats.todayData }}</div>
+            <div class="stat-value">{{ stats.todayRecords }}</div>
           </div>
         </el-card>
       </el-col>
       <el-col :xs="24" :sm="12" :lg="6">
         <el-card class="stat-card">
           <div class="stat-icon" style="background:#f6ffed;color:#52c41a;">
-            <el-icon><CircleCheck /></el-icon>
+            <el-icon><Connection /></el-icon>
           </div>
           <div class="stat-info">
-            <div class="stat-title">系统运行状态</div>
-            <div class="stat-value" style="color:#52c41a;font-size:18px;">正常</div>
+            <div class="stat-title">从机总数</div>
+            <div class="stat-value">{{ stats.slaveCount }}</div>
           </div>
         </el-card>
       </el-col>
@@ -51,26 +51,32 @@
       <el-col :xs="24" :lg="16">
         <el-card>
           <template #header>
-            <span>数据趋势</span>
+            <span>最新数据记录</span>
           </template>
-          <v-chart class="chart" :option="chartOption" autoresize />
+          <el-table :data="latestRecords" stripe size="small" empty-text="暂无数据">
+            <el-table-column prop="Collector.name" label="采集器" />
+            <el-table-column prop="Slave.name" label="从机" />
+            <el-table-column prop="DataPoint.point_name" label="数据点" />
+            <el-table-column prop="value" label="数值" />
+            <el-table-column prop="record_time" label="时间" />
+          </el-table>
         </el-card>
       </el-col>
       <el-col :xs="24" :lg="8">
         <el-card>
           <template #header>
-            <span>最近活动</span>
+            <span>数据统计</span>
           </template>
-          <el-timeline>
-            <el-timeline-item
-              v-for="(act, idx) in activities"
-              :key="idx"
-              :type="act.type"
-              :timestamp="act.time"
-            >
-              {{ act.content }}
-            </el-timeline-item>
-          </el-timeline>
+          <div class="summary-list">
+            <div class="summary-item">
+              <span class="label">数据点数量</span>
+              <span class="value">{{ stats.dataPointCount }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="label">历史记录总数</span>
+              <span class="value">{{ stats.recordCount }}</span>
+            </div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -79,45 +85,27 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { LineChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
-import VChart from 'vue-echarts'
 import { getDashboard } from '@/api/data'
 
-use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent])
-
-const stats = ref({ totalUsers: 0, onlineDevices: 0, todayData: 0 })
-const activities = ref([])
-
-const chartOption = ref({
-  tooltip: { trigger: 'axis' },
-  legend: { data: ['数据量'] },
-  grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-  xAxis: { type: 'category', boundaryGap: false, data: [] },
-  yAxis: { type: 'value' },
-  series: [{
-    name: '数据量',
-    type: 'line',
-    smooth: true,
-    areaStyle: { color: 'rgba(24,144,255,0.2)' },
-    itemStyle: { color: '#1890ff' },
-    data: []
-  }]
+const stats = ref({
+  collectorCount: 0,
+  onlineCollectors: 0,
+  slaveCount: 0,
+  dataPointCount: 0,
+  recordCount: 0,
+  todayRecords: 0
 })
+const latestRecords = ref([])
 
 const loadData = async () => {
   try {
     const res = await getDashboard()
-    stats.value = res.stats || stats.value
-    activities.value = res.activities || []
-    if (res.trend) {
-      chartOption.value.xAxis.data = res.trend.map(i => i.time)
-      chartOption.value.series[0].data = res.trend.map(i => i.value)
+    if (res.overview) {
+      stats.value = res.overview
     }
+    latestRecords.value = res.latestRecords || []
   } catch (e) {
-    // 静默失败，使用默认值
+    // 静默失败
   }
 }
 
@@ -153,7 +141,26 @@ onMounted(loadData)
   font-size: 24px;
   font-weight: bold;
 }
-.chart {
-  height: 320px;
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  background: #f5f5f5;
+  border-radius: 4px;
+}
+.summary-item .label {
+  color: #666;
+  font-size: 14px;
+}
+.summary-item .value {
+  color: #333;
+  font-size: 20px;
+  font-weight: bold;
 }
 </style>

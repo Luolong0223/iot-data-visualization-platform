@@ -16,8 +16,14 @@
             <el-form-item label="TCP端口">
               <el-input v-model="profile.tcpPort" disabled />
             </el-form-item>
+            <el-form-item label="邮箱">
+              <el-input v-model="profile.email" />
+            </el-form-item>
+            <el-form-item label="手机">
+              <el-input v-model="profile.phone" />
+            </el-form-item>
             <el-form-item label="数据存储">
-              <el-switch v-model="profile.storageEnabled" />
+              <el-switch v-model="profile.storeEnabled" />
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="saveProfile">保存</el-button>
@@ -54,7 +60,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
-import request from '@/api/request'
+import { updateProfile, changePassword as changePasswordApi } from '@/api/auth'
 
 const userStore = useUserStore()
 
@@ -62,7 +68,9 @@ const profile = ref({
   username: '',
   role: '',
   tcpPort: '',
-  storageEnabled: true
+  email: '',
+  phone: '',
+  storeEnabled: true
 })
 
 const pwdRef = ref(null)
@@ -96,13 +104,20 @@ const loadProfile = () => {
     username: info.username || '',
     role: info.role === 'admin' ? '管理员' : '普通用户',
     tcpPort: info.tcpPort || '',
-    storageEnabled: info.storageEnabled !== false
+    email: info.email || '',
+    phone: info.phone || '',
+    storeEnabled: info.storeEnabled !== false
   }
 }
 
 const saveProfile = async () => {
   try {
-    await request.put('/auth/profile', { storageEnabled: profile.value.storageEnabled })
+    await updateProfile({
+      storeEnabled: profile.value.storeEnabled,
+      email: profile.value.email,
+      phone: profile.value.phone
+    })
+    await userStore.fetchProfile()
     ElMessage.success('保存成功')
   } catch (e) {
     ElMessage.error('保存失败')
@@ -112,7 +127,7 @@ const saveProfile = async () => {
 const changePassword = async () => {
   try {
     await pwdRef.value.validate()
-    await request.put('/auth/password', {
+    await changePasswordApi({
       oldPassword: pwdForm.oldPassword,
       newPassword: pwdForm.newPassword
     })

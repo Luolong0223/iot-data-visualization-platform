@@ -20,21 +20,21 @@
           </template>
         </el-table-column>
         <el-table-column prop="tcpPort" label="TCP端口" width="100" />
-        <el-table-column prop="storageEnabled" label="数据存储" width="100">
+        <el-table-column prop="storeEnabled" label="数据存储" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.storageEnabled ? 'success' : 'info'">{{ row.storageEnabled ? '开启' : '关闭' }}</el-tag>
+            <el-tag :type="row.storeEnabled ? 'success' : 'info'">{{ row.storeEnabled ? '开启' : '关闭' }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'active' ? 'success' : 'danger'">{{ row.status === 'active' ? '正常' : '禁用' }}</el-tag>
+            <el-tag :type="row.status ? 'success' : 'danger'">{{ row.status ? '正常' : '禁用' }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="220">
           <template #default="{ row }">
             <el-button size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button size="small" :type="row.status === 'active' ? 'warning' : 'success'" @click="toggleStatus(row)">
-              {{ row.status === 'active' ? '禁用' : '启用' }}
+            <el-button size="small" :type="row.status ? 'warning' : 'success'" @click="toggleStatus(row)">
+              {{ row.status ? '禁用' : '启用' }}
             </el-button>
             <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
           </template>
@@ -68,7 +68,7 @@
           <el-input v-model="form.tcpPort" disabled placeholder="自动分配" />
         </el-form-item>
         <el-form-item label="数据存储">
-          <el-switch v-model="form.storageEnabled" />
+          <el-switch v-model="form.storeEnabled" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -100,7 +100,7 @@ const form = reactive({
   password: '',
   role: 'user',
   tcpPort: '',
-  storageEnabled: true
+  storeEnabled: true
 })
 
 const rules = {
@@ -112,9 +112,9 @@ const rules = {
 const loadUsers = async () => {
   loading.value = true
   try {
-    const res = await getUsers({ page: page.value, pageSize: pageSize.value, search: search.value })
+    const res = await getUsers({ page: page.value, pageSize: pageSize.value, keyword: search.value })
     users.value = res.list || []
-    total.value = res.total || 0
+    total.value = res.pagination?.total || 0
   } catch (e) {}
   loading.value = false
 }
@@ -125,7 +125,7 @@ const openAdd = async () => {
   form.username = ''
   form.password = ''
   form.role = 'user'
-  form.storageEnabled = true
+  form.storeEnabled = true
   try {
     const ports = await getAvailablePorts()
     form.tcpPort = ports[0] || ''
@@ -139,7 +139,7 @@ const openEdit = (row) => {
   form.username = row.username
   form.role = row.role
   form.tcpPort = row.tcpPort
-  form.storageEnabled = row.storageEnabled
+  form.storeEnabled = row.storeEnabled
   dialogVisible.value = true
 }
 
@@ -147,7 +147,7 @@ const submit = async () => {
   try {
     await formRef.value.validate()
     if (isEdit.value) {
-      await updateUser(currentId.value, { role: form.role, storageEnabled: form.storageEnabled })
+      await updateUser(currentId.value, { role: form.role, storeEnabled: form.storeEnabled })
       ElMessage.success('更新成功')
     } else {
       await createUser(form)
@@ -159,7 +159,7 @@ const submit = async () => {
 }
 
 const toggleStatus = async (row) => {
-  const newStatus = row.status === 'active' ? 'disabled' : 'active'
+  const newStatus = !row.status
   try {
     await updateUser(row.id, { status: newStatus })
     ElMessage.success('操作成功')
